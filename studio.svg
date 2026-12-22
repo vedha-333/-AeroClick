@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 340" width="1100" height="340">
+<title>AeroClick Studio — Point, hold, draw</title>
+<defs>
+<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.4" fill="#40435b"/></pattern>
+<linearGradient id="ink"><stop stop-color="#bd97ff"/><stop offset="1" stop-color="#5af8b4"/></linearGradient>
+</defs>
+<rect width="1100" height="340" rx="22" fill="#0e1119"/>
+<rect x="515" y="18" width="565" height="304" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="56" y="76" letter-spacing="5" fill="#5af8b4" font-weight="bold" font-size="17">GESTURE STUDIO</text>
+<text x="51" y="180" font-weight="bold" font-size="88" letter-spacing="-4" fill="#f5f7ff">AeroClick</text>
+<text x="56" y="237" font-size="26" fill="#bac6dd">Point. Hold. Draw in midair.</text>
+<text x="56" y="293" font-size="16" fill="#8799b1">Python   /   OpenCV   /   MediaPipe Hands</text>
+<path d="M529 247 C650 242 789 39 689 58 S556 337 780 230 S809 131 814 179 S928 213 943 117" stroke="url(#ink)" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g transform="translate(943 117)" fill="none">
+<circle r="80" stroke="#245147"/><circle r="62" stroke="#5af8b4" stroke-width="3"/>
+<circle r="62" stroke="#ffc95a" stroke-width="10" stroke-dasharray="257 400" transform="rotate(-90)"/>
+<circle r="19" stroke="white" stroke-width="3" fill="#0e1119"/><circle r="8" fill="#5af8b4"/>
+</g></g></svg>

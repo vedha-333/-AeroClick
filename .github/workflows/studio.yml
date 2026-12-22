@@ -1,0 +1,38 @@
+name: Studio tests
+on:
+  push:
+    branches: [aeroclick-showcase]
+    paths: ['*.py', '.github/workflows/studio.yml']
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q challenge.py showcase.py main.py
+      - run: python -m unittest -v test_challenge
+      - run: python -m pip install opencv-python-headless numpy
+      - name: Render both modes without a display
+        run: |
+          python - <<'PY'
+          from contextlib import ExitStack
+          from types import SimpleNamespace
+          from unittest.mock import patch
+          import showcase
+          with ExitStack() as stack:
+              ui = {name: stack.enter_context(patch.object(showcase.cv, name))
+                    for name in ('namedWindow', 'destroyAllWindows', 'resizeWindow',
+                                 'setMouseCallback', 'getWindowProperty', 'imshow', 'waitKey')}
+              ui['getWindowProperty'].return_value = 1
+              ui['waitKey'].side_effect = map(ord, '2cr1q')
+              showcase.run(SimpleNamespace(mouse=True), stack)
+              assert ui['imshow'].call_count == 5
+              assert ui['imshow'].call_args.args[1].shape == (680, 1152, 3)
+          PY
