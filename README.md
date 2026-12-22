@@ -2,6 +2,10 @@
 
 # AeroClick Studio
 
+**[Play AeroClick in your browser →](https://rawcdn.githack.com/vedha-333/-AeroClick/a1085593d814dfdb7a29cb9bbc52e2743c0a9173/web/index.html)**
+
+Choose **Precision** to hit six targets or **Air ink** to sketch. Use a mouse, touch, or **Enable camera** for in-browser MediaPipe tracking. If the preview host shows a confirmation, check the repository name and continue. The web demo controls only its own canvas. For system-wide mouse control use the Windows app below.
+
 Turn your webcam into a mouse, or demonstrate hand tracking on a self-contained stage. **Studio** uses AeroClick's gesture classification and One Euro filters without sending mouse events to your desktop.
 
 ## Run the demo on Windows
