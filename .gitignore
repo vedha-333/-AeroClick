@@ -9,10 +9,37 @@ env/
 ENV/
 .venv/
 
+# Local environment variables (keep sample configurations)
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Python packaging and build output
+/build/
+/dist/
+*.egg-info/
+.eggs/
+*.whl
+
 # Testing & cache
 .pytest_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
+
+# Local diagnostics and temporary files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
 
 # Editor & IDE settings
 .vscode/
@@ -25,6 +52,6 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Dashboard preferences
+# AeroClick preferences and user-created drawings
 .aeroclick.json
 drawings/
