@@ -11,7 +11,9 @@
 
 [![AeroClick Studio — Point, hold, draw in midair](studio.svg)](https://rawcdn.githack.com/vedha-333/-AeroClick/a1085593d814dfdb7a29cb9bbc52e2743c0a9173/web/index.html)
 
-[**Launch live demo ↗**](https://rawcdn.githack.com/vedha-333/-AeroClick/a1085593d814dfdb7a29cb9bbc52e2743c0a9173/web/index.html) · [**Windows setup**](#windows-setup) · [**Architecture**](#architecture) · [**HLD**](#high-level-design-hld) · [**LLD**](#low-level-design-lld)
+[**Launch live demo ↗**](https://rawcdn.githack.com/vedha-333/-AeroClick/a1085593d814dfdb7a29cb9bbc52e2743c0a9173/web/index.html) · [**Windows setup**](#windows-setup) · [**Architecture**](#architecture)
+
+[**Product requirements (PRD)**](PRD.md) · [**High-level design (HLD)**](HLD.md) · [**Low-level design (LLD)**](LLD.md)
 
 [Gestures](#desktop-gestures) · [Laptop controls](#laptop-controls) · [Project map](#project-map) · [Testing](#testing) · [Troubleshooting](#troubleshooting)
 
@@ -129,6 +131,12 @@ The best time lasts for the current session. Hold accuracy is the percentage of 
 
 ## Architecture
 
+| Document | What it covers |
+| --- | --- |
+| [PRD.md](PRD.md) | User journeys, feature priorities and acceptance checks |
+| [HLD.md](HLD.md) | System boundaries, activity lifecycle, data ownership and deployment |
+| [LLD.md](LLD.md) | Class diagram, frame processing, gesture thresholds and drag states |
+
 AeroClick has two entry points. The Windows dashboard starts one Python activity at a time. The browser demo runs independently in a tab. Only the Windows controller can send input to other applications.
 
 ### High-level design (HLD)
@@ -231,6 +239,9 @@ The controller sends `mouseDown` when the fist is confirmed. It sends `mouseUp` 
 
 ```text
 AeroClick/
+├── PRD.md                  Product requirements and acceptance checks
+├── HLD.md                  System architecture and deployment
+├── LLD.md                  Component contracts and state transitions
 ├── Start AeroClick.cmd     Windows launcher
 ├── dashboard.py            Desktop navigation, settings and gesture guide
 ├── gesture_guide.py        Translucent onboarding guide
