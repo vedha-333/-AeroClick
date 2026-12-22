@@ -1,3 +1,37 @@
+![AeroClick Studio — Point, hold, draw in midair](studio.svg)
+
+# AeroClick Studio
+
+Turn your webcam into a mouse, or demonstrate hand tracking on a self-contained stage. **Studio** uses AeroClick's gesture classification and One Euro filters without sending mouse events to your desktop.
+
+## Run the demo on Windows
+
+With Git and Python 3.12 installed, open PowerShell and run
+
+```powershell
+Set-Location "$HOME\Downloads"
+git clone --branch aeroclick-showcase https://github.com/vedha-333/-AeroClick.git AeroClick-Showcase
+Set-Location AeroClick-Showcase
+py -3.12 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe showcase.py
+```
+
+Add `--camera 1` for a second webcam or `--mouse` to rehearse without opening a camera. In mouse mode hover over targets and hold the left button to draw.
+
+## A one-minute presentation
+
+1. **Show the tracking.** Press **F** for fullscreen. Raise one index finger and show how the hand skeleton, gesture label and cursor respond together.
+2. **Test precision.** Hold your pointer inside each ring for 0.45 seconds. The first hit starts the timer. The sixth stops it. Press **R** to race your session best.
+3. **Draw your initials.** Press **2**. Bring your thumb and index fingertip together while curling the other fingers. Release to lift the pen. Press **C** to switch colors.
+4. **Reveal the tracking again.** Press **V** to hide or show the preview. Tracking continues while hidden. Press **1** for a fresh challenge or **Q** to exit.
+
+**R** clears the canvas in ink mode. Drawings and times last only for this session. For actual desktop control, close Studio and run `main.py` separately.
+
+Run `python -m unittest -v test_challenge` to check the timer, edge hits and interrupted holds without a webcam.
+
+---
+
 <div align="center">
 
 # 🖐️ AeroClick
@@ -244,8 +278,8 @@ All operational constants are centrally located at the top of [`main.py`](file:/
 
 ### 1. Clone Repository & Open Directory
 ```powershell
-git clone https://github.com/vedha-333/-AeroClick.git
-cd -AeroClick
+git clone --branch aeroclick-showcase https://github.com/vedha-333/-AeroClick.git AeroClick-Showcase
+Set-Location AeroClick-Showcase
 ```
 
 ### 2. Create and Activate Virtual Environment
