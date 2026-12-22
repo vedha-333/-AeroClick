@@ -1,0 +1,10 @@
+# Vercel hosts only the browser demo. Keep Windows sources out of detection.
+*.py
+*.cmd
+requirements.txt
+venv/
+.venv/
+drawings/
+__pycache__/
+.aeroclick.json
+.env*

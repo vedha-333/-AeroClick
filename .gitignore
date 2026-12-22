@@ -16,6 +16,7 @@ ENV/
 !.env.sample
 
 # Python packaging and build output
+/.vercel/
 /build/
 /dist/
 *.egg-info/
