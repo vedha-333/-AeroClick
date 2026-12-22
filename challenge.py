@@ -8,7 +8,13 @@ RADIUS = 48
 class Challenge:
     def __init__(self):
         self.hits = 0
+        self.misses = 0
         self.start = self.finish = self.entered = None
+
+    @property
+    def accuracy(self):
+        attempts = self.hits + self.misses
+        return self.hits / attempts if attempts else 0
 
     @property
     def target(self):
@@ -22,6 +28,8 @@ class Challenge:
     def update(self, point, now):
         """Hold the first target to start. Break contact to cancel a partial hold."""
         if point is None or self.target is None or dist(point, self.target) > RADIUS:
+            if self.entered is not None:
+                self.misses += 1
             self.entered = None
             return 0.0
         if self.entered is None:

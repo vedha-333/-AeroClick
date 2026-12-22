@@ -2,6 +2,7 @@
 import argparse
 import math
 import time
+from pathlib import Path
 from collections import deque
 from contextlib import ExitStack
 
@@ -78,10 +79,14 @@ def run(args, stack):
     grid = np.full((H, W, 3), PANEL, np.uint8)
     grid[10::22, 10::22] = (96, 76, 64)
     paint = grid.copy()
+    undo = deque(maxlen=15)
+    erase = False
+    notice, until = "", 0
     game = Challenge()
     trail = deque(maxlen=12)
     previous = best = burst = None
-    art = full = False
+    art = getattr(args, "ink", False)
+    full = False
     preview = not args.mouse
     color = 0
     times = deque(maxlen=30)
@@ -93,13 +98,20 @@ def run(args, stack):
         fps = (len(times) - 1) / max(.001, now - times[0])
         screen = np.full((680, 1152, 3), BG, np.uint8)
         label(screen, "AeroClick", 32, 58, 1.15, WHITE, 3)
-        label(screen, "STUDIO   /   " + ("AIR INK" if art else "PRECISION"), 245, 55, .63, MINT, 2)
+        label(screen, "STUDIO   /   " + ("AIR CANVAS" if art else "PRECISION"), 245, 55, .63, MINT, 2)
         label(screen, "MOUSE REHEARSAL" if args.mouse else "LIVE TRACKING", 850, 54, .56, GOLD)
         board = screen[94:94 + H, 32:32 + W]
         if art:
             drawing = point is not None and pose == "PINCH"
             if drawing:
-                cv.line(paint, previous or point, point, COLORS[color], 6, AA)
+                if previous is None:
+                    undo.append(paint.copy())
+                if erase:
+                    mask = np.zeros((H, W), np.uint8)
+                    cv.line(mask, previous or point, point, 255, 34)
+                    cv.copyTo(grid, mask, paint)
+                else:
+                    cv.line(paint, previous or point, point, COLORS[color], 6, AA)
             previous = point if drawing else None
             board[:] = paint
             hint = "Pinch to draw. Release to lift."
@@ -130,14 +142,14 @@ def run(args, stack):
                 label(board, "Sequence complete", 127, 189, 1.45, MINT, 3)
                 label(board, f"{game.elapsed(now):.2f} seconds", 214, 267, 1.15, WHITE, 2)
                 label(board, "R  /  Play again", 273, 342, .8, GOLD, 2)
-                hint = "Try air ink with 2."
+                hint = "Try Air Canvas with 2."
 
         if point:
             trail.append(point)
             if not art:
                 for i, pos in enumerate(trail):
                     cv.circle(board, pos, 1 + i//2, LILAC, -1, AA)
-            cv.circle(board, point, 13, WHITE, 2, AA)
+            cv.circle(board, point, 17 if art and erase else 13, WHITE, 2, AA)
             cv.circle(board, point, 5, COLORS[color] if art else LILAC, -1, AA)
         else:
             trail.clear()
@@ -155,16 +167,22 @@ def run(args, stack):
                 cv.circle(screen, (897 + 52*i, 455), 15, ink, -1, AA)
                 if i == color:
                     cv.circle(screen, (897 + 52*i, 455), 21, WHITE, 2, AA)
-            label(screen, "C  Change ink", 869, 506, .58)
-            label(screen, "R  Clear canvas", 869, 542, .58)
+            label(screen, "E  Pen" if erase else "E  Eraser", 869, 506, .56, GOLD if erase else WHITE)
+            label(screen, "C  Color     Z  Undo", 869, 537, .54)
+            label(screen, "S  Save      R  Clear", 869, 568, .54)
         else:
+            label(screen, f"Hold accuracy   {game.accuracy:.0%}", 869, 434, .5, MINT)
             label(screen, "SESSION BEST", 869, 465, .5, MUTED)
             label(screen, f"{best:.2f} s" if best is not None else "--", 869, 514, 1, GOLD, 2)
             label(screen, "R  Restart", 869, 561)
         if args.mouse:
             hint = "Hold left button to draw." if art else "Hover on the ring to score."
+        if art and erase:
+            hint = "Drag to erase." if args.mouse else "Pinch to erase."
+        if now < until:
+            hint = notice
         label(screen, hint, 32, 644, .62, WHITE, 2)
-        label(screen, "1 Targets   2 Ink   F Fullscreen   Q Quit" + ("" if args.mouse else "   V Preview"),
+        label(screen, "1 Targets   2 Draw   F Fullscreen   Q Quit" + ("" if args.mouse else "   V Preview"),
               548, 644, .53, MUTED)
         cv.imshow(TITLE, screen)
         key = cv.waitKey(15 if args.mouse else 1) & 255
@@ -176,11 +194,30 @@ def run(args, stack):
                 game = Challenge()
                 burst = None
             elif key == ord("r"):
+                undo.append(paint.copy())
                 paint[:] = grid
             previous = None
             trail.clear()
         elif key == ord("c") and art:
             color = (color + 1) % len(COLORS)
+            erase = False
+            previous = None
+        elif key == ord("e") and art:
+            erase = not erase
+            previous = None
+        elif key == ord("z") and art and undo:
+            paint = undo.pop()
+            previous = None
+        elif key == ord("s") and art:
+            folder = Path(__file__).resolve().parent / "drawings"
+            try:
+                folder.mkdir(exist_ok=True)
+                name = folder / f"canvas-{time.time_ns()}.png"
+                name.write_bytes(cv.imencode(".png", paint)[1].tobytes())
+                notice = "Saved PNG in drawings folder"
+            except (OSError, cv.error):
+                notice = "Could not save drawing"
+            until = now + 3
         elif key == ord("v") and not args.mouse:
             preview = not preview
         elif key == ord("f"):
@@ -192,6 +229,7 @@ def run(args, stack):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mouse", action="store_true")
+    parser.add_argument("--ink", action="store_true", help="Open directly in Air Canvas")
     parser.add_argument("--camera", type=int, default=0)
     with ExitStack() as resources:
         run(parser.parse_args(), resources)

@@ -1,4 +1,7 @@
 import os
+from gesture_guide import draw_guide
+from live_hud import TEAL, draw_live
+from laptop import Panel
 import sys
 import time
 import math
@@ -242,70 +245,7 @@ PRESETS = [
 ]
 DEFAULT_PRESET = 1
 
-# Colours (BGR)
-GESTURE_COL = {
-    "POINT":        (0,   230, 255),
-    "PINCH":        (255, 105, 180),
-    "RIGHT CLICK":  (255, 80,  255),
-    "DOUBLE CLICK": (255, 230, 0),
-    "FOUR FINGERS": (255, 180, 0),
-    "OPEN PALM":    (60,  230, 80),
-    "FIST":         (50,  130, 255),
-    "WAITING...":   (160, 160, 160),
-    "NO HAND":      (110, 110, 110),
-}
-STATUS_COL = {
-    "ACTIVE":       (60,  230, 80),
-    "PAUSED":       (0,   215, 255),
-    "DRAGGING":     (0,   165, 255),
-    "ARMED":        (0,   200, 255),
-    "BROWSER BACK": (255, 180, 0),
-    "BLOCKED":      (60,  80,  240),
-    "IDLE":         (160, 160, 160),
-}
-ACTION_COL = {
-    "LEFT CLICK":   (255, 105, 180),
-    "RIGHT CLICK":  (255, 80,  255),
-    "DOUBLE CLICK": (255, 230, 0),
-    "BROWSER BACK": (255, 180, 0),
-    "DRAG START":   (0,   165, 255),
-    "DRAG END":     (60,  230, 80),
-    "SCROLL UP":    (0,   240, 255),
-    "SCROLL DOWN":  (0,   240, 255),
-    "NONE":         (140, 140, 140),
-}
-ACCENT  = (200, 160, 255)
-DIM     = (120, 120, 120)
-WHITE   = (225, 225, 225)
-BORDER  = (55,  55,  55)
-DARKBG  = (18,  18,  18)
-
-LEGEND = [
-    ("POINT",       "Move & Scroll",   GESTURE_COL["POINT"]),
-    ("PINCH",       "Left Click",      GESTURE_COL["PINCH"]),
-    ("2 FINGERS",   "Right Click",     GESTURE_COL["RIGHT CLICK"]),
-    ("3 FINGERS",   "Double Click",    GESTURE_COL["DOUBLE CLICK"]),
-    ("4 FINGERS",   "Browser Back",    GESTURE_COL["FOUR FINGERS"]),
-    ("PINCH+FIST",  "Drag & Drop",     (0, 165, 255)),
-    ("OPEN PALM",   "Pause",           GESTURE_COL["OPEN PALM"]),
-    ("FIST",        "Idle",            GESTURE_COL["FIST"]),
-]
-
-
-# ==============================================================================
-# HELPERS
-# ==============================================================================
-def glass_panel(img, p1, p2, bg=DARKBG, bc=BORDER, a=0.78):
-    ov = img.copy()
-    cv2.rectangle(ov, p1, p2, bg, -1)
-    cv2.addWeighted(ov, a, img, 1 - a, 0, img)
-    cv2.rectangle(img, p1, p2, bc, 1, cv2.LINE_AA)
-
-
-def conf_bar(img, x, y, w, val, col=(60, 200, 80)):
-    bw = int(w * max(0.0, min(1.0, val)))
-    cv2.rectangle(img, (x, y), (x + w,  y + 4), (35, 35, 35), -1)
-    cv2.rectangle(img, (x, y), (x + bw, y + 4), col,          -1)
+# Gesture geometry
 
 
 def calc_dist(p1, p2):
@@ -354,79 +294,8 @@ def over_app(cx, cy):
 # ==============================================================================
 # ONBOARDING OVERLAY  (shown for first ONBOARDING_SECS seconds)
 # ==============================================================================
-def draw_onboarding(frame, remaining):
-    h, w = frame.shape[:2]
-    alpha = min(1.0, remaining / 2.0)   # fade out in last 2 s
-
-    ov = frame.copy()
-    cv2.rectangle(ov, (0, 0), (w, h), (8, 8, 18), -1)
-    cv2.addWeighted(ov, 0.55 * alpha, frame, 1 - 0.55 * alpha, 0, frame)
-
-    cw, ch = 470, 360
-    cx1, cy1 = w//2 - cw//2, h//2 - ch//2
-    cx2, cy2 = cx1 + cw, cy1 + ch
-
-    ov2 = frame.copy()
-    cv2.rectangle(ov2, (cx1, cy1), (cx2, cy2), (18, 16, 30), -1)
-    cv2.addWeighted(ov2, 0.92 * alpha, frame, 1 - 0.92 * alpha, 0, frame)
-    cv2.rectangle(frame, (cx1, cy1), (cx2, cy2), (110, 80, 160), 2, cv2.LINE_AA)
-
-    # Title
-    title = "AeroClick  •  Gesture Guide"
-    tw = cv2.getTextSize(title, cv2.FONT_HERSHEY_DUPLEX, 0.68, 1)[0][0]
-    col_a = tuple(int(c * alpha) for c in ACCENT)
-    cv2.putText(frame, title, (w//2 - tw//2, cy1 + 32),
-                cv2.FONT_HERSHEY_DUPLEX, 0.68, col_a, 1, cv2.LINE_AA)
-
-    sub = "Keep your hand visible within the interaction guide"
-    sw = cv2.getTextSize(sub, cv2.FONT_HERSHEY_SIMPLEX, 0.36, 1)[0][0]
-    cv2.putText(frame, sub, (w//2 - sw//2, cy1 + 52),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.36,
-                tuple(int(c * alpha) for c in DIM), 1, cv2.LINE_AA)
-    cv2.line(frame, (cx1 + 20, cy1 + 60), (cx2 - 20, cy1 + 60), (55, 45, 75), 1, cv2.LINE_AA)
-
-    # Two columns calculated symmetrically with equal margins
-    pad = 18
-    gap = 12
-    col_w = (cw - 2 * pad - gap) // 2
-    entry_h = 36
-    ey = cy1 + 80
-    entries = LEGEND
-    for i, (gname, gdesc, gcol) in enumerate(entries):
-        col_idx = i % 2
-        ex = cx1 + pad + col_idx * (col_w + gap)
-        box_col = tuple(int(c * 0.30) for c in gcol)
-        cv2.rectangle(frame, (ex, ey - 14), (ex + col_w, ey + 18), box_col, -1)
-        cv2.rectangle(frame, (ex, ey - 14), (ex + col_w, ey + 18),
-                      tuple(int(c * alpha) for c in gcol), 1, cv2.LINE_AA)
-        cv2.putText(frame, gname,
-                    (ex + 8, ey + 2),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.36,
-                    tuple(int(c * alpha) for c in gcol), 1, cv2.LINE_AA)
-        cv2.putText(frame, gdesc,
-                    (ex + 8, ey + 14),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.31,
-                    tuple(int(c * alpha * 0.8) for c in WHITE), 1, cv2.LINE_AA)
-        if col_idx == 1:
-            ey += entry_h + 4
-
-    # Countdown arc
-    rc, ry, rr = cx2 - 28, cy1 + 28, 16
-    prog = max(0.0, remaining / ONBOARDING_SECS)
-    ang = int(360 * (1.0 - prog))
-    cv2.circle(frame, (rc, ry), rr, (40, 30, 60), 2, cv2.LINE_AA)
-    if ang < 360:
-        cv2.ellipse(frame, (rc, ry), (rr, rr), -90, 0, ang, col_a, 2, cv2.LINE_AA)
-    stxt = str(int(math.ceil(remaining)))
-    stw = cv2.getTextSize(stxt, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)[0][0]
-    cv2.putText(frame, stxt, (rc - stw//2, ry + 5),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.40, col_a, 1, cv2.LINE_AA)
-
-    skip = "Press SPACE to skip"
-    skw = cv2.getTextSize(skip, cv2.FONT_HERSHEY_SIMPLEX, 0.34, 1)[0][0]
-    cv2.putText(frame, skip, (w//2 - skw//2, cy2 - 12),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.34,
-                tuple(int(c * alpha) for c in DIM), 1, cv2.LINE_AA)
+def draw_onboarding(frame, remaining, gesture="NO HAND"):
+    draw_guide(frame, remaining, ONBOARDING_SECS, gesture)
 
 
 # ==============================================================================
@@ -434,116 +303,18 @@ def draw_onboarding(frame, remaining):
 # ==============================================================================
 def draw_hud(frame, tracking, gesture, status, action,
              fps, sens_name, conf, speed, state):
-    h, w = frame.shape[:2]
-
-    # 1. Left status card
-    glass_panel(frame, (10, 10), (252, 165))
-    cv2.circle(frame, (23, 29), 4, (0, 230, 255), -1, cv2.LINE_AA)
-    cv2.putText(frame, "AeroClick", (34, 35),
-                cv2.FONT_HERSHEY_DUPLEX, 0.65, ACCENT, 1, cv2.LINE_AA)
-    cv2.putText(frame, f"[{sens_name}]", (162, 34),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.34, (180, 160, 220), 1, cv2.LINE_AA)
-    cv2.line(frame, (18, 43), (244, 43), BORDER, 1, cv2.LINE_AA)
-
-    rows = [
-        ("Tracking", tracking,
-         (60,230,80) if tracking == "ACTIVE" else (100,100,210)),
-        ("Gesture",  gesture,  GESTURE_COL.get(gesture, WHITE)),
-        ("Status",   status,   STATUS_COL.get(status,   WHITE)),
-        ("Action",   action,   ACTION_COL.get(action,   DIM)),
-    ]
-    ry = 63
-    for lbl, val, col in rows:
-        cv2.putText(frame, f"{lbl:<8}:", (20, ry),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.40, DIM, 1, cv2.LINE_AA)
-        thick = 2 if val not in ("NONE","NO HAND","IDLE") else 1
-        cv2.putText(frame, val, (108, ry),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, col, thick, cv2.LINE_AA)
-        ry += 22
-
-    cv2.putText(frame, "Conf", (20, ry + 4),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.33, DIM, 1, cv2.LINE_AA)
-    conf_bar(frame, 60, ry, 175, conf, GESTURE_COL.get(gesture, (60,200,80)))
-
-    # 2. Top-right telemetry panel (clean, no overlap)
-    rx1, ry1, rx2, ry2 = w - 105, 10, w - 10, 74
-    glass_panel(frame, (rx1, ry1), (rx2, ry2))
-    cv2.putText(frame, f"FPS  {fps:.0f}", (rx1 + 10, ry1 + 18),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, WHITE, 1, cv2.LINE_AA)
-    cv2.putText(frame, f"SPD  {speed:.1f}", (rx1 + 10, ry1 + 36),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, DIM, 1, cv2.LINE_AA)
-    state_col = (0, 165, 255) if state == "DRAGGING" else \
-                (0, 200, 255) if state == "DRAG_ARMED" else (0, 230, 255)
-    cv2.putText(frame, f"[{state}]", (rx1 + 10, ry1 + 54),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, state_col, 1, cv2.LINE_AA)
-
-    # 3. Top-center action notification banner
-    if action and action != "NONE":
-        tw = cv2.getTextSize(action, cv2.FONT_HERSHEY_DUPLEX, 0.50, 1)[0][0]
-        bx = w // 2
-        act_col = ACTION_COL.get(action, ACCENT)
-        glass_panel(frame, (bx - tw//2 - 14, 12), (bx + tw//2 + 14, 40),
-                    bg=(30, 15, 45), bc=act_col)
-        cv2.putText(frame, action, (bx - tw//2, 30),
-                    cv2.FONT_HERSHEY_DUPLEX, 0.50, act_col, 1, cv2.LINE_AA)
-
-    # 4. Bottom-right gesture legend
-    lw, lh = 205, 168
-    lx, ly = w - lw - 10, h - lh - 12
-    glass_panel(frame, (lx, ly), (w - 10, h - 12))
-    cv2.putText(frame, "GESTURE GUIDE", (lx + 12, ly + 18),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, ACCENT, 1, cv2.LINE_AA)
-    cv2.line(frame, (lx + 10, ly + 24), (w - 12, ly + 24), BORDER, 1, cv2.LINE_AA)
-    ey2 = ly + 40
-    for gn, gd, gc in LEGEND:
-        cv2.circle(frame, (lx + 14, ey2 - 3), 3, gc, -1, cv2.LINE_AA)
-        cv2.putText(frame, gn[:11], (lx + 22, ey2),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.31, gc, 1, cv2.LINE_AA)
-        cv2.putText(frame, gd, (lx + 106, ey2),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.29, WHITE, 1, cv2.LINE_AA)
-        ey2 += 15
-
-    # 5. Corner targeting brackets around interaction zone
-    bx1, by1, bx2, by2 = MARGIN_X, MARGIN_Y, w - MARGIN_X, h - MARGIN_Y
-    cl = 16
-    cc = (110, 80, 160)
-    # top-left
-    cv2.line(frame, (bx1, by1), (bx1 + cl, by1), cc, 2, cv2.LINE_AA)
-    cv2.line(frame, (bx1, by1), (bx1, by1 + cl), cc, 2, cv2.LINE_AA)
-    # top-right
-    cv2.line(frame, (bx2, by1), (bx2 - cl, by1), cc, 2, cv2.LINE_AA)
-    cv2.line(frame, (bx2, by1), (bx2, by1 + cl), cc, 2, cv2.LINE_AA)
-    # bottom-left
-    cv2.line(frame, (bx1, by2), (bx1 + cl, by2), cc, 2, cv2.LINE_AA)
-    cv2.line(frame, (bx1, by2), (bx1, by2 - cl), cc, 2, cv2.LINE_AA)
-    # bottom-right
-    cv2.line(frame, (bx2, by2), (bx2 - cl, by2), cc, 2, cv2.LINE_AA)
-    cv2.line(frame, (bx2, by2), (bx2, by2 - cl), cc, 2, cv2.LINE_AA)
-
-    # 6. Subtle dashed zone border
-    zc = (50, 42, 70)
-    d, g = 11, 6
-    for x in range(bx1 + cl, bx2 - cl, d+g):
-        cv2.line(frame, (x, by1), (min(x+d, bx2 - cl), by1), zc, 1)
-        cv2.line(frame, (x, by2), (min(x+d, bx2 - cl), by2), zc, 1)
-    for y in range(by1 + cl, by2 - cl, d+g):
-        cv2.line(frame, (bx1, y), (bx1, min(y+d, by2 - cl)), zc, 1)
-        cv2.line(frame, (bx2, y), (bx2, min(y+d, by2 - cl)), zc, 1)
-
-    # Footer
-    footer = "q = quit   |   +/- = sensitivity   |   SPACE = skip tutorial"
-    fw = cv2.getTextSize(footer, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)[0][0]
-    cv2.putText(frame, footer, (w//2 - fw//2, h - 7),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, (90, 90, 90), 1, cv2.LINE_AA)
+    draw_live(frame, tracking, gesture, status, action, fps, sens_name,
+              conf, speed, state, (MARGIN_X, MARGIN_Y))
 
 
 # ==============================================================================
 # MAIN
 # ==============================================================================
-def main():
+def main(camera=0, sensitivity=DEFAULT_PRESET, hold=.85):
     mp_hands = mp.solutions.hands
     mp_drawing = mp.solutions.drawing_utils
-    mp_drawing_styles = mp.solutions.drawing_styles
+    joints = mp_drawing.DrawingSpec(color=TEAL, thickness=2, circle_radius=2)
+    bones = mp_drawing.DrawingSpec(color=(244, 249, 247), thickness=1)
 
     hands = mp_hands.Hands(
         static_image_mode=False,
@@ -557,10 +328,12 @@ def main():
     except Exception:
         screen_w, screen_h = 1920, 1080
 
-    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    cap = cv2.VideoCapture(camera, cv2.CAP_DSHOW)
     if not cap.isOpened():
         print("Error: Could not open webcam.")
-        return
+        hands.close()
+        cap.release()
+        return 2
 
     cap.set(cv2.CAP_PROP_FRAME_WIDTH,  640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
@@ -575,16 +348,22 @@ def main():
     else:
         print("Error: Webcam failed to deliver frames.")
         cap.release()
-        return
+        hands.close()
+        return 2
 
-    cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_AUTOSIZE)
+    cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+    preview_width = min(560, screen_w // 3)
+    cv2.resizeWindow(WINDOW_TITLE, preview_width, preview_width * 3 // 4)
+    cv2.moveWindow(WINDOW_TITLE, screen_w - preview_width - 32, 42)
+    panel = Panel(hold)
+    resume_pending = False
     try:
         cv2.setWindowProperty(WINDOW_TITLE, cv2.WND_PROP_TOPMOST, 1)
     except Exception:
         pass
 
     # Sensitivity / filters
-    sidx   = DEFAULT_PRESET
+    sidx   = sensitivity
     preset = PRESETS[sidx]
 
     fx = OneEuroFilter(30.0, preset["min_cutoff"], preset["beta"], FILTER_D_CUTOFF)
@@ -635,7 +414,7 @@ def main():
                 failures += 1
                 if failures >= MAX_FAIL:
                     print("Error: Webcam lost. Exiting.")
-                    break
+                    return 2
                 time.sleep(0.04)
                 continue
             failures = 0
@@ -645,12 +424,15 @@ def main():
             last_ft = t_perf
             fps = 1.0 / (sum(frame_buf) / len(frame_buf)) if frame_buf else 30.0
 
+            if frame.shape[:2] != (480, 640):
+                frame = cv2.resize(frame, (640, 480))
             frame = cv2.flip(frame, 1)
             fh, fw, _ = frame.shape
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             res = hands.process(rgb)
 
             raw   = "NO HAND"
+            pinky = False
             itip  = None
             dtip  = None
             spd   = vel.avg
@@ -661,10 +443,12 @@ def main():
                 for hlm in res.multi_hand_landmarks:
                     mp_drawing.draw_landmarks(
                         frame, hlm, mp_hands.HAND_CONNECTIONS,
-                        mp_drawing_styles.get_default_hand_landmarks_style(),
-                        mp_drawing_styles.get_default_hand_connections_style(),
+                        joints, bones,
                     )
                     raw  = detect_gesture(hlm.landmark)
+                    lm = hlm.landmark
+                    pinky = finger_up(lm, 20, 18) and not any(
+                        finger_up(lm, tip, tip-2) for tip in (8, 12, 16))
                     t8   = hlm.landmark[8]
                     itip = (int(t8.x * fw), int(t8.y * fh))
                     m9   = hlm.landmark[9]
@@ -692,6 +476,28 @@ def main():
                 elif app_state == "DRAG_ARMED":
                     app_state = "NORMAL"
 
+            pointing = raw == "POINT" and itip is not None
+            aim = (int(itip[0]*640/fw), int(itip[1]*480/fh)) if pointing else None
+            was_active = panel.active
+            choice = panel.update(pinky and app_state == "NORMAL", aim, ts)
+            if choice is not None:
+                try:
+                    panel.execute(choice, pyautogui)
+                except Exception as error:
+                    print("Shortcut failed:", error)
+                    panel.message = "Action unavailable"
+            if was_active or panel.active:
+                resume_pending = True
+                ob_active = False
+            if resume_pending and not panel.active and not pinky and raw in ("POINT", "OPEN PALM"):
+                resume_pending = False
+            if panel.active or resume_pending or (pinky and app_state == "NORMAL"):
+                hist.clear()
+                raw = "OPEN PALM"
+                fx.reset()
+                fy.reset()
+                cd.reset()
+                pmx = pmy = None
             hist.append(raw)
             sg   = weighted_vote(hist)
             conf = gesture_conf(hist, sg)
@@ -756,13 +562,19 @@ def main():
                         sy = int(np.clip(fy(ry, ts), 2, screen_h - 3))
                         pmx, pmy = float(sx), float(sy)
                         pyautogui.moveTo(sx, sy)
+                        # Keep desktop targets reachable below the preview.
+                        if over_app(sx, sy):
+                            edge = 18 if sx > screen_w // 2 else screen_w - preview_width - 32
+                            cv2.moveWindow(WINDOW_TITLE, edge, 42)
                         ctrl = "MOVING CURSOR"
 
-                        cv2.circle(frame, (tx, ty), 11, (0, 240, 255), -1)
-                        cv2.circle(frame, (tx, ty), 13, (0, 180, 200),  1, cv2.LINE_AA)
+                        cv2.circle(frame, (tx, ty), 6, TEAL, -1, cv2.LINE_AA)
+                        cv2.circle(frame, (tx, ty), 12, TEAL, 2, cv2.LINE_AA)
 
                         # Scroll
-                        if over_app(sx, sy):
+                        if not panel.scroll:
+                            sc_start = None
+                        elif over_app(sx, sy):
                             sc_start = None; sc_cool = 0.0; ctrl = "SCROLL BLOCKED"
                         else:
                             cy_tip = ty
@@ -946,8 +758,8 @@ def main():
                         sy2 = int(np.clip(fy(ry2, ts), 2, screen_h - 3))
                         pmx, pmy = float(sx2), float(sy2)
                         pyautogui.moveTo(sx2, sy2)
-                        cv2.circle(frame, (dx2, dy2), 13, (0, 165, 255), -1)
-                        cv2.circle(frame, (dx2, dy2), 15, (0, 130, 200),  1, cv2.LINE_AA)
+                        cv2.circle(frame, (dx2, dy2), 9, TEAL, -1, cv2.LINE_AA)
+                        cv2.circle(frame, (dx2, dy2), 15, TEAL, 2, cv2.LINE_AA)
                     ctrl = "DRAGGING"
                     if sg == "FIST":
                         fist_rf = 0
@@ -977,24 +789,34 @@ def main():
 
             disp_act = hud_act if now <= hud_exp else "NONE"
 
-            # Onboarding overlay
-            if ob_active:
-                rem = ONBOARDING_SECS - (now - ob_start)
-                if rem > 0:
-                    draw_onboarding(frame, rem)
-                else:
-                    ob_active = False
-
-            # HUD
-            draw_hud(frame, trk, sg, cur_st, disp_act,
-                     fps, PRESETS[sidx]["name"], conf, spd, app_state)
+            # Show one overlay at a time so the tutorial and controls stay readable.
+            rem = ONBOARDING_SECS - (now - ob_start)
+            ob_active = ob_active and rem > 0
+            if panel.active:
+                panel.draw(cv2, frame, aim)
+            elif ob_active and not pinky:
+                pose = "DRAGGING" if app_state == "DRAGGING" else sg
+                draw_onboarding(frame, rem, pose if trk == "ACTIVE" else "NO HAND")
+            else:
+                draw_hud(frame, trk, sg, cur_st, disp_act,
+                         fps, PRESETS[sidx]["name"], conf, spd, app_state)
+                if resume_pending or (pinky and app_state == "NORMAL"):
+                    hint = "Point to resume" if resume_pending else "Hold for laptop controls"
+                    cv2.putText(frame, hint, (20, fh//2), cv2.FONT_HERSHEY_SIMPLEX,
+                                .78, (160, 250, 100), 2, cv2.LINE_AA)
 
             cv2.imshow(WINDOW_TITLE, frame)
 
             # Key handling
             key = cv2.waitKey(1) & 0xFF
-            if key == ord("q"):
+            if key in (27, ord("q")) or cv2.getWindowProperty(WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
                 print("Quit."); break
+            elif key == ord("m") and app_state == "NORMAL":
+                panel.toggle()
+                resume_pending = True
+            elif key == ord("h") and not panel.active:
+                ob_start = time.time()
+                ob_active = True
             elif key == ord(" "):
                 ob_active = False
             elif key in (ord("+"), ord("=")):
@@ -1017,6 +839,7 @@ def main():
     except Exception as err:
         import traceback
         print(f"Loop error: {err}"); traceback.print_exc()
+        return 1
     finally:
         if app_state == "DRAGGING":
             try: pyautogui.mouseUp(button="left")
@@ -1026,4 +849,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=WINDOW_TITLE)
+    parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--sensitivity", type=int, choices=range(len(PRESETS)), default=DEFAULT_PRESET)
+    parser.add_argument("--hold", type=float, choices=(.6, .85, 1.2), default=.85)
+    options = parser.parse_args()
+    sys.exit(main(options.camera, options.sensitivity, options.hold))

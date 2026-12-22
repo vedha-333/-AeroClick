@@ -24,3 +24,7 @@ htmlcov/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Dashboard preferences
+.aeroclick.json
+drawings/
